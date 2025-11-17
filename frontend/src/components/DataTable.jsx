@@ -1,20 +1,21 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import PropTypes from 'prop-types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { 
-  ChevronDown, 
-  ChevronUp, 
-  Search, 
-  Download, 
-  Filter, 
-  SortAsc, 
-  SortDesc 
+import {
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Download,
+  Filter,
+  SortAsc,
+  SortDesc
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 
-const DataTable = ({ data, onFilterChange, onSortChange }) => {
+const DataTable = React.memo(({ data, onFilterChange, onSortChange }) => {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -32,15 +33,21 @@ const DataTable = ({ data, onFilterChange, onSortChange }) => {
     );
   }
 
-  // Obtenir les colonnes à partir des données
-  const columns = Object.keys(data[0]);
+  // Obtenir les colonnes à partir des données avec useMemo
+  const columns = useMemo(() =>
+    data && data.length > 0 ? Object.keys(data[0]) : [],
+    [data]
+  );
 
-  // Filtrer les données en fonction du terme de recherche
-  const filteredData = data.filter(row => {
-    return Object.values(row).some(value => 
-      String(value).toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  });
+  // Filtrer les données en fonction du terme de recherche avec useMemo
+  const filteredData = useMemo(() =>
+    data.filter(row => {
+      return Object.values(row).some(value =>
+        String(value).toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }),
+    [data, searchTerm]
+  );
 
   // Calculer la pagination
   const totalPages = Math.ceil(filteredData.length / rowsPerPage);
@@ -272,6 +279,19 @@ const DataTable = ({ data, onFilterChange, onSortChange }) => {
       </div>
     </div>
   );
+});
+
+DataTable.propTypes = {
+  data: PropTypes.arrayOf(PropTypes.object).isRequired,
+  onFilterChange: PropTypes.func,
+  onSortChange: PropTypes.func,
 };
+
+DataTable.defaultProps = {
+  onFilterChange: null,
+  onSortChange: null,
+};
+
+DataTable.displayName = 'DataTable';
 
 export default DataTable;

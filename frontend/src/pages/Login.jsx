@@ -1,10 +1,12 @@
 
 import React, { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { loginUser, createUser, initDemoData } from '@/lib/data-service';
+import { isValidEmail, validatePassword, sanitizeString } from '@/lib/validation';
 import { motion } from 'framer-motion';
 import { Loader2, LogIn, UserPlus, Database } from 'lucide-react';
 
@@ -19,7 +21,8 @@ const Login = ({ onLogin }) => {
   // Gérer la connexion
   const handleLogin = async (e) => {
     e.preventDefault();
-    
+
+    // Validate email format
     if (!email || !password) {
       toast({
         variant: "destructive",
@@ -28,11 +31,20 @@ const Login = ({ onLogin }) => {
       });
       return;
     }
-    
+
+    if (!isValidEmail(email)) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Veuillez entrer une adresse email valide",
+      });
+      return;
+    }
+
     setIsLoading(true);
-    
+
     try {
-      const user = loginUser(email, password);
+      const user = loginUser(email.trim(), password);
       
       toast({
         title: "Connexion réussie",
@@ -56,7 +68,8 @@ const Login = ({ onLogin }) => {
   // Gérer l'inscription
   const handleRegister = async (e) => {
     e.preventDefault();
-    
+
+    // Validate all fields
     if (!name || !email || !password) {
       toast({
         variant: "destructive",
@@ -65,13 +78,34 @@ const Login = ({ onLogin }) => {
       });
       return;
     }
-    
+
+    // Validate email
+    if (!isValidEmail(email)) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Veuillez entrer une adresse email valide",
+      });
+      return;
+    }
+
+    // Validate password strength
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.isValid) {
+      toast({
+        variant: "destructive",
+        title: "Mot de passe faible",
+        description: passwordValidation.errors[0],
+      });
+      return;
+    }
+
     setIsLoading(true);
-    
+
     try {
       const user = createUser({
-        name,
-        email,
+        name: sanitizeString(name),
+        email: email.trim(),
         password,
         role: 'user'
       });
@@ -236,6 +270,14 @@ const Login = ({ onLogin }) => {
       </motion.div>
     </div>
   );
+};
+
+Login.propTypes = {
+  onLogin: PropTypes.func,
+};
+
+Login.defaultProps = {
+  onLogin: null,
 };
 
 export default Login;

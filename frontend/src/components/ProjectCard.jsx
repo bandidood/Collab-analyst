@@ -1,11 +1,12 @@
 
 import React from 'react';
+import PropTypes from 'prop-types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Calendar, Users, BarChart2, FileText } from 'lucide-react';
 
-const ProjectCard = ({ project, onClick, onDelete }) => {
+const ProjectCard = React.memo(({ project, onClick, onDelete }) => {
   // Formater la date
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -75,6 +76,22 @@ const ProjectCard = ({ project, onClick, onDelete }) => {
       </Card>
     </motion.div>
   );
+});
+
+ProjectCard.propTypes = {
+  project: PropTypes.shape({
+    id: PropTypes.string.isRequired,
+    name: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    createdAt: PropTypes.string.isRequired,
+    collaborators: PropTypes.arrayOf(PropTypes.string).isRequired,
+    data: PropTypes.array.isRequired,
+    visualizations: PropTypes.array.isRequired,
+  }).isRequired,
+  onClick: PropTypes.func.isRequired,
+  onDelete: PropTypes.func.isRequired,
 };
+
+ProjectCard.displayName = 'ProjectCard';
 
 export default ProjectCard;

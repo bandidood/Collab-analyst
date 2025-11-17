@@ -1,26 +1,27 @@
 
-import React, { useState } from 'react';
-import { 
-  LineChart, 
-  Line, 
-  BarChart, 
-  Bar, 
-  PieChart, 
-  Pie, 
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import PropTypes from 'prop-types';
+import {
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
   Cell,
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer 
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer
 } from 'recharts';
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -29,11 +30,11 @@ import { detectDataTypes } from '@/lib/data-parser';
 import { motion } from 'framer-motion';
 
 const COLORS = [
-  '#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', 
+  '#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8',
   '#82CA9D', '#FF6B6B', '#6B66FF', '#FFD166', '#06D6A0'
 ];
 
-const DataVisualizer = ({ data, onSaveVisualization }) => {
+const DataVisualizer = React.memo(({ data, onSaveVisualization }) => {
   const [chartType, setChartType] = useState('bar');
   const [xAxisField, setXAxisField] = useState('');
   const [yAxisFields, setYAxisFields] = useState([]);
@@ -48,49 +49,59 @@ const DataVisualizer = ({ data, onSaveVisualization }) => {
     );
   }
   
-  // Détecter les types de données
-  const dataTypes = detectDataTypes(data);
+  // Détecter les types de données avec useMemo pour éviter le recalcul
+  const dataTypes = useMemo(() => detectDataTypes(data), [data]);
+
+  // Obtenir les colonnes numériques et non numériques avec useMemo
+  const numericFields = useMemo(() =>
+    Object.entries(dataTypes)
+      .filter(([_, type]) => type === 'number')
+      .map(([field]) => field),
+    [dataTypes]
+  );
+
+  const nonNumericFields = useMemo(() =>
+    Object.entries(dataTypes)
+      .filter(([_, type]) => type !== 'number')
+      .map(([field]) => field),
+    [dataTypes]
+  );
+
+  // Définir les champs par défaut si non définis (dans useEffect pour éviter la boucle infinie)
+  useEffect(() => {
+    if (!xAxisField && nonNumericFields.length > 0) {
+      setXAxisField(nonNumericFields[0]);
+    }
+  }, [xAxisField, nonNumericFields]);
+
+  useEffect(() => {
+    if (yAxisFields.length === 0 && numericFields.length > 0) {
+      setYAxisFields([numericFields[0]]);
+    }
+  }, [yAxisFields.length, numericFields]);
   
-  // Obtenir les colonnes numériques et non numériques
-  const numericFields = Object.entries(dataTypes)
-    .filter(([_, type]) => type === 'number')
-    .map(([field]) => field);
-  
-  const nonNumericFields = Object.entries(dataTypes)
-    .filter(([_, type]) => type !== 'number')
-    .map(([field]) => field);
-  
-  // Définir les champs par défaut si non définis
-  if (!xAxisField && nonNumericFields.length > 0) {
-    setXAxisField(nonNumericFields[0]);
-  }
-  
-  if (yAxisFields.length === 0 && numericFields.length > 0) {
-    setYAxisFields([numericFields[0]]);
-  }
-  
-  // Gérer l'ajout d'un champ Y
-  const handleAddYField = () => {
+  // Gérer l'ajout d'un champ Y avec useCallback pour éviter les re-renders
+  const handleAddYField = useCallback(() => {
     const availableFields = numericFields.filter(field => !yAxisFields.includes(field));
     if (availableFields.length > 0) {
       setYAxisFields([...yAxisFields, availableFields[0]]);
     }
-  };
-  
-  // Gérer la suppression d'un champ Y
-  const handleRemoveYField = (field) => {
+  }, [numericFields, yAxisFields]);
+
+  // Gérer la suppression d'un champ Y avec useCallback
+  const handleRemoveYField = useCallback((field) => {
     setYAxisFields(yAxisFields.filter(f => f !== field));
-  };
-  
-  // Gérer le changement d'un champ Y
-  const handleChangeYField = (index, value) => {
+  }, [yAxisFields]);
+
+  // Gérer le changement d'un champ Y avec useCallback
+  const handleChangeYField = useCallback((index, value) => {
     const newYAxisFields = [...yAxisFields];
     newYAxisFields[index] = value;
     setYAxisFields(newYAxisFields);
-  };
-  
-  // Gérer la sauvegarde de la visualisation
-  const handleSave = () => {
+  }, [yAxisFields]);
+
+  // Gérer la sauvegarde de la visualisation avec useCallback
+  const handleSave = useCallback(() => {
     if (onSaveVisualization) {
       onSaveVisualization({
         name: chartTitle || `Visualisation ${chartType}`,
@@ -101,7 +112,7 @@ const DataVisualizer = ({ data, onSaveVisualization }) => {
         }
       });
     }
-  };
+  }, [onSaveVisualization, chartTitle, chartType, xAxisField, yAxisFields]);
   
   // Rendu du graphique en fonction du type
   const renderChart = () => {
@@ -306,6 +317,17 @@ const DataVisualizer = ({ data, onSaveVisualization }) => {
       </Card>
     </motion.div>
   );
+});
+
+DataVisualizer.propTypes = {
+  data: PropTypes.arrayOf(PropTypes.object).isRequired,
+  onSaveVisualization: PropTypes.func,
 };
+
+DataVisualizer.defaultProps = {
+  onSaveVisualization: null,
+};
+
+DataVisualizer.displayName = 'DataVisualizer';
 
 export default DataVisualizer;

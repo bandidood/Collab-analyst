@@ -7,6 +7,39 @@ const USERS_STORAGE_KEY = 'datacollab_users';
 const CURRENT_USER_KEY = 'datacollab_current_user';
 const ACTIVITY_LOG_KEY = 'datacollab_activity_log';
 
+/**
+ * Simple hash function for demo passwords
+ * WARNING: This is NOT cryptographically secure and should ONLY be used for demo purposes
+ * In production, use bcrypt or similar on the backend
+ */
+const simpleHash = (str) => {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return hash.toString(36);
+};
+
+/**
+ * Get demo credentials from environment variables or use defaults
+ * WARNING: These credentials are for DEMO purposes ONLY
+ * NEVER use hardcoded credentials in production
+ */
+const getDemoCredentials = () => {
+  return {
+    admin: {
+      email: import.meta.env.VITE_DEMO_ADMIN_EMAIL || 'admin@datacollab.com',
+      password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD || 'admin123',
+    },
+    user: {
+      email: import.meta.env.VITE_DEMO_USER_EMAIL || 'user@datacollab.com',
+      password: import.meta.env.VITE_DEMO_USER_PASSWORD || 'user123',
+    }
+  };
+};
+
 // Fonction pour obtenir tous les projets
 export const getProjects = () => {
   const projects = localStorage.getItem(PROJECTS_STORAGE_KEY);
@@ -279,21 +312,25 @@ export const getUsers = () => {
 // Fonction pour créer un nouvel utilisateur
 export const createUser = (userData) => {
   const users = getUsers();
-  
+
   // Vérifier si l'email est déjà utilisé
   if (users.some(user => user.email === userData.email)) {
     throw new Error("Cet email est déjà utilisé");
   }
-  
+
+  // Hash the password before storing (simple hash for demo, use bcrypt in production)
+  const hashedPassword = userData.password ? simpleHash(userData.password) : null;
+
   const newUser = {
     id: uuidv4(),
     createdAt: new Date().toISOString(),
-    ...userData
+    ...userData,
+    password: hashedPassword
   };
-  
+
   users.push(newUser);
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-  
+
   return newUser;
 };
 
@@ -301,19 +338,21 @@ export const createUser = (userData) => {
 export const loginUser = (email, password) => {
   const users = getUsers();
   const user = users.find(user => user.email === email);
-  
+
   if (!user) {
     throw new Error("Utilisateur non trouvé");
   }
-  
-  if (user.password !== password) {
+
+  // Compare hashed passwords
+  const hashedPassword = simpleHash(password);
+  if (user.password !== hashedPassword) {
     throw new Error("Mot de passe incorrect");
   }
-  
-  // Stocker l'utilisateur courant
+
+  // Stocker l'utilisateur courant (sans le mot de passe)
   const { password: _, ...userWithoutPassword } = user;
   localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(userWithoutPassword));
-  
+
   return userWithoutPassword;
 };
 
@@ -362,28 +401,32 @@ export const initDemoData = () => {
   // Vérifier si des données existent déjà
   const users = getUsers();
   const projects = getProjects();
-  
+
   if (users.length === 0 && projects.length === 0) {
+    // WARNING: This is DEMO DATA ONLY - Never use in production
+    // Get demo credentials from environment variables
+    const demoCredentials = getDemoCredentials();
+
     // Créer des utilisateurs de démonstration
     const demoUsers = [
       {
         name: "Admin",
-        email: "admin@datacollab.com",
-        password: "admin123",
+        email: demoCredentials.admin.email,
+        password: demoCredentials.admin.password,
         role: "admin"
       },
       {
         name: "Utilisateur Test",
-        email: "user@datacollab.com",
-        password: "user123",
+        email: demoCredentials.user.email,
+        password: demoCredentials.user.password,
         role: "user"
       }
     ];
-    
+
     demoUsers.forEach(user => createUser(user));
-    
+
     // Connecter l'utilisateur admin
-    loginUser("admin@datacollab.com", "admin123");
+    loginUser(demoCredentials.admin.email, demoCredentials.admin.password);
     
     // Créer un projet de démonstration
     const demoProject = {
